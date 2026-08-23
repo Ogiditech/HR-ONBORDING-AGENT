@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HR Onboarding Expert</title>
+    <style>
+      :root {
+        --bg: #f4f7fb;
+        --panel: #ffffff;
+        --primary: #1f4e79;
+        --assistant: #edf1f5;
+        --user: #1f4e79;
+        --text: #1a1a1a;
+        --muted: #5d6b7a;
+        --border: #dfe7f1;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        display: flex;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .chat-shell {
+        width: min(900px, 100%);
+        height: min(92vh, 900px);
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .header {
+        background: linear-gradient(135deg, var(--primary), #2e6fa7);
+        color: #fff;
+        padding: 18px 22px 12px;
+      }
+
+      .header h1 {
+        margin: 0;
+        font-size: 1.5rem;
+      }
+
+      .disclaimer {
+        margin-top: 8px;
+        font-size: 0.78rem;
+        opacity: 0.9;
+      }
+
+      .messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+        background: #f9fbfd;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .message-row {
+        display: flex;
+      }
+
+      .message-row.user { justify-content: flex-end; }
+      .message-row.assistant { justify-content: flex-start; }
+
+      .bubble {
+        max-width: 75%;
+        padding: 12px 14px;
+        border-radius: 16px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .message-row.user .bubble {
+        background: var(--user);
+        color: #fff;
+        border-bottom-right-radius: 4px;
+      }
+
+      .message-row.assistant .bubble {
+        background: var(--assistant);
+        color: var(--text);
+        border-bottom-left-radius: 4px;
+      }
+
+      .composer {
+        display: flex;
+        gap: 10px;
+        padding: 16px 18px 18px;
+        border-top: 1px solid var(--border);
+        background: #fff;
+      }
+
+      textarea {
+        flex: 1;
+        min-height: 48px;
+        max-height: 180px;
+        resize: vertical;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 1rem;
+        font-family: inherit;
+      }
+
+      button {
+        border: none;
+        border-radius: 12px;
+        background: var(--primary);
+        color: white;
+        padding: 0 18px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      button:disabled { opacity: 0.7; cursor: wait; }
+
+      @media (max-width: 640px) {
+        body { padding: 10px; }
+        .chat-shell { height: 95vh; }
+        .bubble { max-width: 90%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="chat-shell">
+      <header class="header">
+        <h1>HR Onboarding Expert</h1>
+        <div class="disclaimer">General HR info - for personal matters, contact your HR team.</div>
+      </header>
+
+      <main id="messages" class="messages" aria-live="polite"></main>
+
+      <div class="composer">
+        <textarea id="input" placeholder="Ask about onboarding, policies, benefits, or time off..." aria-label="Type your message"></textarea>
+        <button id="sendBtn" type="button">Send</button>
+      </div>
+    </div>
+
+    <script>
+      const messagesEl = document.getElementById('messages');
+      const inputEl = document.getElementById('input');
+      const sendBtn = document.getElementById('sendBtn');
+
+      let messages = [
+        { role: 'assistant', content: 'Hello! I can help with general onboarding and HR policy questions. How can I help?' }
+      ];
+
+      function renderMessages() {
+        messagesEl.innerHTML = '';
+        messages.forEach((msg) => {
+          const row = document.createElement('div');
+          row.className = `message-row ${msg.role}`;
+
+          const bubble = document.createElement('div');
+          bubble.className = 'bubble';
+          bubble.textContent = msg.content;
+
+          row.appendChild(bubble);
+          messagesEl.appendChild(row);
+        });
+
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      async function sendMessage() {
+        const text = inputEl.value.trim();
+        if (!text) return;
+
+        messages.push({ role: 'user', content: text });
+        inputEl.value = '';
+        renderMessages();
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Thinking...';
+
+        try {
+          const response = await fetch('/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messages })
+          });
+
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.detail || 'Request failed');
+          }
+
+          messages.push({ role: 'assistant', content: data.reply || 'I do not have a response for that yet.' });
+        } catch (error) {
+          messages.push({ role: 'assistant', content: 'Sorry, I\'m having trouble answering right now...' });
+        } finally {
+          renderMessages();
+          sendBtn.disabled = false;
+          sendBtn.textContent = 'Send';
+        }
+      }
+
+      sendBtn.addEventListener('click', sendMessage);
+      inputEl.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          sendMessage();
+        }
+      });
+
+      renderMessages();
+    </script>
+  </body>
+</html>
